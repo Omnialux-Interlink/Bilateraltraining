@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SyncBrain Dual — Coordinación Bilateral</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-border: #334155;
+    --text: #f8fafc;
+    --text-muted: #94a3b8;
+    --left-color: #38bdf8;
+    --right-color: #fb923c;
+    --ok: #22c55e;
+    --fail: #ef4444;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  body {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+    height: 100dvh;
+    width: 100vw;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.55rem 1.1rem;
+    background: var(--panel);
+    border-bottom: 1px solid var(--panel-border);
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    z-index: 10;
+  }
+
+  .brand {
+    font-weight: 800;
+    font-size: 1.05rem;
+    letter-spacing: 0.04em;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .brand span {
+    background: linear-gradient(90deg, var(--left-color), var(--right-color));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .stats-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.85rem;
+    flex-wrap: wrap;
+  }
+
+  .stat {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: rgba(15, 23, 42, 0.6);
+    padding: 0.28rem 0.6rem;
+    border-radius: 6px;
+    border: 1px solid var(--panel-border);
+  }
+
+  .stat-label { color: var(--text-muted); font-size: 0.76rem; }
+  .stat-val { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat-left { color: var(--left-color); }
+  .stat-right { color: var(--right-color); }
+  .stat-both { color: var(--ok); }
+  .stat-err { color: var(--fail); }
+
+  body.mode-paper .stat-interactive {
+    display: none;
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+  }
+
+  button, select {
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 0.38rem 0.7rem;
+    border-radius: 6px;
+    border: 1px solid var(--panel-border);
+    background: #0f172a;
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+
+  button:hover, select:hover { background: #334155; }
+
+  button.primary {
+    background: linear-gradient(90deg, #0284c7, #ea580c);
+    border: none;
+    padding: 0.75rem 2rem;
+    font-size: 1rem;
+    letter-spacing: 0.05em;
+  }
+
+  button.primary:hover { filter: brightness(1.1); }
+
+  button.secondary {
+    background: #334155;
+    border: 1px solid #475569;
+    padding: 0.65rem 1.4rem;
+    font-size: 0.92rem;
+  }
+
+  button.secondary:hover { background: #475569; }
+
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    min-height: 0;
+    position: relative;
+  }
+
+  .hand-zone {
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    border-radius: 12px;
+    border: 2px solid var(--panel-border);
+    overflow: hidden;
+    position: relative;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    min-height: 0;
+  }
+
+  .hand-zone.left { border-color: rgba(56, 189, 248, 0.45); }
+  .hand-zone.right { border-color: rgba(251, 146, 60, 0.45); }
+
+  .hand-zone.eval-ok {
+    border-color: var(--ok) !important;
+    box-shadow: 0 0 24px rgba(34, 197, 94, 0.45);
+  }
+
+  .hand-zone.eval-fail {
+    border-color: var(--fail) !important;
+    box-shadow: 0 0 24px rgba(239, 68, 68, 0.45);
+  }
+
+  .zone-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0.9rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .left .zone-header {
+    background: rgba(56, 189, 248, 0.12);
+    color: var(--left-color);
+  }
+
+  .right .zone-header {
+    background: rgba(251, 146, 60, 0.12);
+    color: var(--right-color);
+  }
+
+  .clear-btn {
+    padding: 0.2rem 0.55rem;
+    font-size: 0.72rem;
+    background: rgba(15, 23, 42, 0.5);
+  }
+
+  body.mode-paper .clear-btn {
+    display: none;
+  }
+
+  .stimulus-box {
+    height: 36%;
+    min-height: 110px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-bottom: 1px dashed var(--panel-border);
+    background: rgba(15, 23, 42, 0.35);
+    position: relative;
+    transition: height 0.2s;
+  }
+
+  body.mode-paper .stimulus-box {
+    flex: 1;
+    height: auto;
+    border-bottom: none;
+    background: #0b1120;
+  }
+
+  .stimulus-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .canvas-wrapper {
+    flex: 1;
+    position: relative;
+    background: #0b1120;
+    touch-action: none;
+    min-height: 0;
+  }
+
+  body.mode-paper .canvas-wrapper {
+    display: none;
+  }
+
+  .draw-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    cursor: crosshair;
+  }
+
+  .draw-hint {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.72rem;
+    color: rgba(148, 163, 184, 0.45);
+    pointer-events: none;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .eval-badge {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.8);
+    padding: 0.45rem 1rem;
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: 1rem;
+    letter-spacing: 0.05em;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s, transform 0.15s;
+    z-index: 5;
+  }
+
+  .eval-badge.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  .eval-badge.ok { background: var(--ok); color: #052e16; }
+  .eval-badge.fail { background: var(--fail); color: #450a0a; }
+
+  .center-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 110px;
+    gap: 1rem;
+  }
+
+  .timer-ring {
+    position: relative;
+    width: 96px;
+    height: 96px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .timer-ring svg {
+    position: absolute;
+    inset: 0;
+    transform: rotate(-90deg);
+  }
+
+  .timer-bg {
+    fill: none;
+    stroke: #1e293b;
+    stroke-width: 8;
+  }
+
+  .timer-progress {
+    fill: none;
+    stroke: var(--left-color);
+    stroke-width: 8;
+    stroke-linecap: round;
+    transition: stroke 0.2s;
+  }
+
+  .timer-value {
+    font-size: 2rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    z-index: 1;
+  }
+
+  .round-info {
+    text-align: center;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .round-info strong {
+    display: block;
+    font-size: 1.2rem;
+    color: var(--text);
+    margin-top: 0.15rem;
+  }
+
+  .bonus-indicator {
+    font-size: 0.72rem;
+    text-align: center;
+    color: var(--ok);
+    font-weight: 700;
+    min-height: 1.8rem;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .bonus-indicator.show { opacity: 1; }
+
+  /* Pantallas superpuestas */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.92);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 1rem;
+  }
+
+  .overlay.hidden { display: none; }
+
+  .modal {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 16px;
+    padding: 2rem;
+    max-width: 620px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+  }
+
+  .modal h1 {
+    font-size: 2rem;
+    margin-bottom: 0.5rem;
+    background: linear-gradient(90deg, var(--left-color), var(--right-color));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .modal p {
+    color: var(--text-muted);
+    line-height: 1.55;
+    margin-bottom: 1.25rem;
+    font-size: 0.95rem;
+  }
+
+  .config-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.8rem;
+    margin-bottom: 1.5rem;
+    text-align: left;
+  }
+
+  .config-box {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .config-box label {
+    font-size: 0.76rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .config-box select {
+    width: 100%;
+    padding: 0.55rem 0.65rem;
+  }
+
+  .rules-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+    text-align: left;
+    margin-bottom: 1.4rem;
+    font-size: 0.85rem;
+  }
+
+  .rule-card {
+    background: rgba(15, 23, 42, 0.65);
+    padding: 0.75rem;
+    border-radius: 8px;
+    border: 1px solid var(--panel-border);
+  }
+
+  .rule-card strong {
+    display: block;
+    margin-bottom: 0.25rem;
+    color: var(--text);
+  }
+
+  .modal-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  @media (max-width: 760px) {
+    .center-col { width: 72px; }
+    .timer-ring { width: 66px; height: 66px; }
+    .timer-value { font-size: 1.4rem; }
+    .rules-grid, .config-grid { grid-template-columns: 1fr; }
+    header { padding: 0.45rem 0.75rem; }
+    .brand { font-size: 0.95rem; }
+    .stats-bar { gap: 0.4rem; font-size: 0.75rem; }
+  }
+</style>
+</head>
+<body class="mode-screen">
+
+<header>
+  <div class="brand">SYNC<span>BRAIN</span> DUAL</div>
+  <div class="stats-bar">
+    <div class="stat"><span class="stat-label">Rondas</span><span class="stat-val" id="sRounds">0</span></div>
+    <div class="stat stat-interactive"><span class="stat-label">Puntos</span><span class="stat-val" id="sPoints">0</span></div>
+    <div class="stat stat-interactive"><span class="stat-label">Izq</span><span class="stat-val stat-left" id="sLeft">0</span></div>
+    <div class="stat stat-interactive"><span class="stat-label">Der</span><span class="stat-val stat-right" id="sRight">0</span></div>
+    <div class="stat stat-interactive"><span class="stat-label">Doble</span><span class="stat-val stat-both" id="sBoth">0</span></div>
+    <div class="stat stat-interactive"><span class="stat-label">Error</span><span class="stat-val stat-err" id="sErr">0</span></div>
+    <div class="stat stat-interactive"><span class="stat-label">Precisión</span><span class="stat-val" id="sAcc">0%</span></div>
+  </div>
+  <div class="controls">
+    <select id="modeSelect" title="Modo de práctica">
+      <option value="screen">Modo: Tablet / Pantalla</option>
+      <option value="paper">Modo: Solo imagen (Papel)</option>
+    </select>
+    <select id="levelSelect" title="Nivel de dificultad">
+      <option value="1">Nivel 1: Inicial</option>
+      <option value="2">Nivel 2: Intermedio</option>
+      <option value="3">Nivel 3: Avanzado</option>
+    </select>
+    <select id="timeSelect" title="Segundos por ronda">
+      <option value="2">2.0 s</option>
+      <option value="2.5">2.5 s</option>
+      <option value="3" selected>3.0 s</option>
+      <option value="3.5">3.5 s</option>
+      <option value="4">4.0 s</option>
+      <option value="4.5">4.5 s</option>
+      <option value="5">5.0 s</option>
+      <option value="5.5">5.5 s</option>
+      <option value="6">6.0 s</option>
+      <option value="6.5">6.5 s</option>
+      <option value="7">7.0 s</option>
+      <option value="7.5">7.5 s</option>
+      <option value="8">8.0 s</option>
+      <option value="8.5">8.5 s</option>
+      <option value="9">9.0 s</option>
+      <option value="9.5">9.5 s</option>
+      <option value="10">10.0 s</option>
+    </select>
+    <button id="btnPause">Pausar</button>
+    <button id="btnReset">Reiniciar</button>
+    <button id="btnMenu">Menú principal</button>
+  </div>
+</header>
+
+<main>
+  <!-- ZONA IZQUIERDA -->
+  <section class="hand-zone left" id="zoneLeft">
+    <div class="zone-header">
+      <span>Mano Izquierda</span>
+      <button class="clear-btn" id="clearLeft">Limpiar</button>
+    </div>
+    <div class="stimulus-box">
+      <canvas class="stimulus-canvas" id="stimLeft"></canvas>
+      <div class="eval-badge" id="badgeLeft"></div>
+    </div>
+    <div class="canvas-wrapper">
+      <canvas class="draw-canvas" id="drawLeft"></canvas>
+      <div class="draw-hint">Dibuja aquí con la mano izquierda</div>
+    </div>
+  </section>
+
+  <!-- COLUMNA CENTRAL: TEMPORIZADOR -->
+  <aside class="center-col">
+    <div class="round-info">Ronda<strong id="roundNum">0</strong></div>
+    <div class="timer-ring">
+      <svg viewBox="0 0 100 100">
+        <circle class="timer-bg" cx="50" cy="50" r="44"></circle>
+        <circle class="timer-progress" id="timerCircle" cx="50" cy="50" r="44"
+                stroke-dasharray="276.46" stroke-dashoffset="0"></circle>
+      </svg>
+      <div class="timer-value" id="timerVal">3.0</div>
+    </div>
+    <div class="bonus-indicator" id="bonusText">+5 DOBLE ACIERTO</div>
+  </aside>
+
+  <!-- ZONA DERECHA -->
+  <section class="hand-zone right" id="zoneRight">
+    <div class="zone-header">
+      <span>Mano Derecha</span>
+      <button class="clear-btn" id="clearRight">Limpiar</button>
+    </div>
+    <div class="stimulus-box">
+      <canvas class="stimulus-canvas" id="stimRight"></canvas>
+      <div class="eval-badge" id="badgeRight"></div>
+    </div>
+    <div class="canvas-wrapper">
+      <canvas class="draw-canvas" id="drawRight"></canvas>
+      <div class="draw-hint">Dibuja aquí con la mano derecha</div>
+    </div>
+  </section>
+</main>
+
+<!-- PANTALLA DE INICIO / MENÚ PRINCIPAL -->
+<div class="overlay" id="startOverlay">
+  <div class="modal">
+    <h1>SyncBrain Dual</h1>
+    <p>Entrenamiento de velocidad mental, coordinación bilateral y disociación motora. Configura el modo de juego, el nivel y el tiempo disponible por ronda.</p>
+
+    <div class="rules-grid">
+      <div class="rule-card">
+        <strong style="color:var(--left-color)">Tablet / Pantalla</strong>
+        Lienzos multitáctiles simultáneos con evaluación y puntuación automática.
+      </div>
+      <div class="rule-card">
+        <strong style="color:var(--right-color)">Solo imagen (Papel)</strong>
+        Oculta los lienzos y amplía los estímulos para reproducirlos en papel físico.
+      </div>
+    </div>
+
+    <div class="config-grid">
+      <div class="config-box">
+        <label for="startModeSelect">Modo de juego</label>
+        <select id="startModeSelect">
+          <option value="screen">Tablet / Pantalla</option>
+          <option value="paper">Solo imagen (Papel)</option>
+        </select>
+      </div>
+      <div class="config-box">
+        <label for="startLevelSelect">Nivel</label>
+        <select id="startLevelSelect">
+          <option value="1">Nivel 1: Inicial</option>
+          <option value="2">Nivel 2: Intermedio</option>
+          <option value="3">Nivel 3: Avanzado</option>
+        </select>
+      </div>
+      <div class="config-box">
+        <label for="startTimeSelect">Tiempo por ronda</label>
+        <select id="startTimeSelect">
+          <option value="2">2.0 segundos</option>
+          <option value="2.5">2.5 segundos</option>
+          <option value="3" selected>3.0 segundos</option>
+          <option value="3.5">3.5 segundos</option>
+          <option value="4">4.0 segundos</option>
+          <option value="4.5">4.5 segundos</option>
+          <option value="5">5.0 segundos</option>
+          <option value="5.5">5.5 segundos</option>
+          <option value="6">6.0 segundos</option>
+          <option value="6.5">6.5 segundos</option>
+          <option value="7">7.0 segundos</option>
+          <option value="7.5">7.5 segundos</option>
+          <option value="8">8.0 segundos</option>
+          <option value="8.5">8.5 segundos</option>
+          <option value="9">9.0 segundos</option>
+          <option value="9.5">9.5 segundos</option>
+          <option value="10">10.0 segundos</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="primary" id="btnStart">INICIAR PARTIDA</button>
+  </div>
+</div>
+
+<!-- PANTALLA DE PAUSA -->
+<div class="overlay hidden" id="pauseOverlay">
+  <div class="modal">
+    <h1>Partida en Pausa</h1>
+    <p>El temporizador está detenido. Puedes continuar donde lo dejaste o volver al menú principal para cambiar la configuración.</p>
+    <div class="modal-actions">
+      <button class="primary" id="btnResume">CONTINUAR</button>
+      <button class="secondary" id="btnPauseMenu">MENÚ PRINCIPAL</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================
+     1. REPERTORIO DE ESTÍMULOS POR NIVEL
+     ========================================================= */
+  const STIMULI_POOL = [
+    // NIVEL 1: Figuras geométricas, líneas y puntos
+    { id: 'circle', level: 1, type: 'shape', draw: (c, s) => { c.beginPath(); c.arc(0, 0, s*0.38, 0, Math.PI*2); c.stroke(); } },
+    { id: 'square', level: 1, type: 'shape', draw: (c, s) => { c.strokeRect(-s*0.34, -s*0.34, s*0.68, s*0.68); } },
+    { id: 'triangle', level: 1, type: 'shape', draw: (c, s) => { c.beginPath(); c.moveTo(0, -s*0.38); c.lineTo(s*0.38, s*0.32); c.lineTo(-s*0.38, s*0.32); c.closePath(); c.stroke(); } },
+    { id: 'rect_h', level: 1, type: 'shape', draw: (c, s) => { c.strokeRect(-s*0.42, -s*0.22, s*0.84, s*0.44); } },
+    { id: 'rect_v', level: 1, type: 'shape', draw: (c, s) => { c.strokeRect(-s*0.22, -s*0.42, s*0.44, s*0.84); } },
+    { id: 'diamond', level: 1, type: 'shape', draw: (c, s) => { c.beginPath(); c.moveTo(0, -s*0.4); c.lineTo(s*0.32, 0); c.lineTo(0, s*0.4); c.lineTo(-s*0.32, 0); c.closePath(); c.stroke(); } },
+    { id: 'line_h', level: 1, type: 'line', draw: (c, s) => { c.beginPath(); c.moveTo(-s*0.4, 0); c.lineTo(s*0.4, 0); c.stroke(); } },
+    { id: 'line_v', level: 1, type: 'line', draw: (c, s) => { c.beginPath(); c.moveTo(0, -s*0.4); c.lineTo(0, s*0.4); c.stroke(); } },
+    { id: 'line_d1', level: 1, type: 'line', draw: (c, s) => { c.beginPath(); c.moveTo(-s*0.35, -s*0.35); c.lineTo(s*0.35, s*0.35); c.stroke(); } },
+    { id: 'line_d2', level: 1, type: 'line', draw: (c, s) => { c.beginPath(); c.moveTo(s*0.35, -s*0.35); c.lineTo(-s*0.35, s*0.35); c.stroke(); } },
+    { id: 'dot_1', level: 1, type: 'dots', draw: (c, s) => { c.beginPath(); c.arc(0, 0, s*0.14, 0, Math.PI*2); c.fill(); } },
+    { id: 'dot_2', level: 1, type: 'dots', draw: (c, s) => { [-0.22, 0.22].forEach(x => { c.beginPath(); c.arc(s*x, 0, s*0.11, 0, Math.PI*2); c.fill(); }); } },
+    { id: 'dot_3', level: 1, type: 'dots', draw: (c, s) => { [[0,-0.22],[-0.24,0.2],[0.24,0.2]].forEach(([x,y]) => { c.beginPath(); c.arc(s*x, s*y, s*0.1, 0, Math.PI*2); c.fill(); }); } },
+
+    // NIVEL 2: Letras latinas, números y símbolos matemáticos
+    ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(ch => ({ id: `lat_${ch}`, level: 2, type: 'char', char: ch })),
+    ...'0123456789'.split('').map(ch => ({ id: `num_${ch}`, level: 2, type: 'char', char: ch })),
+    ...['+', '-', '×', '=', '÷', '?', '!', '#', '$', '%', '&', '∞'].map(ch => ({ id: `sym_${ch}`, level: 2, type: 'char', char: ch })),
+
+    // NIVEL 3: Otros alfabetos y combinaciones
+    ...['Ω', 'Δ', 'Σ', 'Π', 'Ψ', 'Φ', 'Λ', 'Θ', 'Ж', 'Д', 'Ф', 'Я', 'Б', 'Ю'].map(ch => ({ id: `alt_${ch}`, level: 3, type: 'char', char: ch })),
+    { id: 'combo_plus_circle', level: 3, type: 'combo', draw: (c, s) => {
+      c.beginPath(); c.arc(0, 0, s*0.36, 0, Math.PI*2); c.stroke();
+      c.beginPath(); c.moveTo(-s*0.2, 0); c.lineTo(s*0.2, 0); c.moveTo(0, -s*0.2); c.lineTo(0, s*0.2); c.stroke();
+    }},
+    { id: 'combo_x_square', level: 3, type: 'combo', draw: (c, s) => {
+      c.strokeRect(-s*0.32, -s*0.32, s*0.64, s*0.64);
+      c.beginPath(); c.moveTo(-s*0.32, -s*0.32); c.lineTo(s*0.32, s*0.32); c.moveTo(s*0.32, -s*0.32); c.lineTo(-s*0.32, s*0.32); c.stroke();
+    }},
+    { id: 'combo_dot_tri', level: 3, type: 'combo', draw: (c, s) => {
+      c.beginPath(); c.moveTo(0, -s*0.38); c.lineTo(s*0.36, s*0.3); c.lineTo(-s*0.36, s*0.3); c.closePath(); c.stroke();
+      c.beginPath(); c.arc(0, s*0.08, s*0.08, 0, Math.PI*2); c.fill();
+    }},
+    { id: 'combo_arrow_up', level: 3, type: 'combo', draw: (c, s) => {
+      c.beginPath(); c.moveTo(0, -s*0.38); c.lineTo(0, s*0.38); c.moveTo(-s*0.22, -s*0.12); c.lineTo(0, -s*0.38); c.lineTo(s*0.22, -s*0.12); c.stroke();
+    }},
+    { id: 'combo_star', level: 3, type: 'combo', draw: (c, s) => {
+      c.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const a = (i * 4 * Math.PI) / 5 - Math.PI / 2;
+        const x = Math.cos(a) * s * 0.38;
+        const y = Math.sin(a) * s * 0.38;
+        if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+      }
+      c.closePath(); c.stroke();
+    }}
+  ];
+
+  /* =========================================================
+     2. ESTADO DEL JUEGO Y REFERENCIAS DOM
+     ========================================================= */
+  const state = {
+    mode: 'screen', // 'screen' | 'paper'
+    running: false,
+    paused: false,
+    evaluating: false,
+    level: 1,
+    round: 0,
+    points: 0,
+    hitsLeft: 0,
+    hitsRight: 0,
+    hitsBoth: 0,
+    errors: 0,
+    roundDuration: 3000,
+    timeLeft: 3000,
+    lastFrame: 0,
+    rafId: null,
+    nextRoundTimeout: null,
+    currentLeft: null,
+    currentRight: null
+  };
+
+  const els = {
+    startOverlay: document.getElementById('startOverlay'),
+    pauseOverlay: document.getElementById('pauseOverlay'),
+    btnStart: document.getElementById('btnStart'),
+    btnPause: document.getElementById('btnPause'),
+    btnResume: document.getElementById('btnResume'),
+    btnReset: document.getElementById('btnReset'),
+    btnMenu: document.getElementById('btnMenu'),
+    btnPauseMenu: document.getElementById('btnPauseMenu'),
+    modeSelect: document.getElementById('modeSelect'),
+    startModeSelect: document.getElementById('startModeSelect'),
+    levelSelect: document.getElementById('levelSelect'),
+    startLevelSelect: document.getElementById('startLevelSelect'),
+    timeSelect: document.getElementById('timeSelect'),
+    startTimeSelect: document.getElementById('startTimeSelect'),
+    clearLeft: document.getElementById('clearLeft'),
+    clearRight: document.getElementById('clearRight'),
+    zoneLeft: document.getElementById('zoneLeft'),
+    zoneRight: document.getElementById('zoneRight'),
+    badgeLeft: document.getElementById('badgeLeft'),
+    badgeRight: document.getElementById('badgeRight'),
+    stimLeft: document.getElementById('stimLeft'),
+    stimRight: document.getElementById('stimRight'),
+    drawLeft: document.getElementById('drawLeft'),
+    drawRight: document.getElementById('drawRight'),
+    timerVal: document.getElementById('timerVal'),
+    timerCircle: document.getElementById('timerCircle'),
+    roundNum: document.getElementById('roundNum'),
+    bonusText: document.getElementById('bonusText'),
+    sRounds: document.getElementById('sRounds'),
+    sPoints: document.getElementById('sPoints'),
+    sLeft: document.getElementById('sLeft'),
+    sRight: document.getElementById('sRight'),
+    sBoth: document.getElementById('sBoth'),
+    sErr: document.getElementById('sErr'),
+    sAcc: document.getElementById('sAcc')
+  };
+
+  const CIRCUMFERENCE = 2 * Math.PI * 44;
+
+  /* =========================================================
+     3. CAMBIO DE MODO Y TIEMPO
+     ========================================================= */
+  function applyMode(mode) {
+    state.mode = mode;
+    document.body.classList.toggle('mode-paper', mode === 'paper');
+    document.body.classList.toggle('mode-screen', mode === 'screen');
+    els.modeSelect.value = mode;
+    els.startModeSelect.value = mode;
+
+    requestAnimationFrame(() => {
+      if (mode === 'screen') {
+        padLeft.resize();
+        padRight.resize();
+      }
+      if (state.currentLeft) renderStimulus(els.stimLeft, state.currentLeft, '#38bdf8');
+      if (state.currentRight) renderStimulus(els.stimRight, state.currentRight, '#fb923c');
+    });
+  }
+
+  function applyRoundDuration(seconds) {
+    const clamped = Math.min(10, Math.max(2, parseFloat(seconds) || 3));
+    state.roundDuration = clamped * 1000;
+    els.timeSelect.value = String(clamped);
+    els.startTimeSelect.value = String(clamped);
+    if (!state.running || state.evaluating) {
+      state.timeLeft = state.roundDuration;
+      els.timerVal.textContent = clamped.toFixed(1);
+    } else if (state.timeLeft > state.roundDuration) {
+      state.timeLeft = state.roundDuration;
+    }
+  }
+
+  /* =========================================================
+     4. LIENZOS DE DIBUJO MULTITÁCTILES INDEPENDIENTES
+     ========================================================= */
+  class DrawPad {
+    constructor(canvas, strokeColor) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d', { willReadFrequently: true });
+      this.strokeColor = strokeColor;
+      this.activePointers = new Map();
+      this.hasDrawn = false;
+      this.locked = false;
+
+      this.resize();
+      this.bindEvents();
+    }
+
+    resize() {
+      const rect = this.canvas.parentElement.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const dpr = window.devicePixelRatio || 1;
+      this.canvas.width = Math.floor(rect.width * dpr);
+      this.canvas.height = Math.floor(rect.height * dpr);
+      this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this.ctx.lineCap = 'round';
+      this.ctx.lineJoin = 'round';
+      this.ctx.strokeStyle = this.strokeColor;
+      this.ctx.lineWidth = Math.max(6, Math.min(rect.width, rect.height) * 0.032);
+    }
+
+    getPos(e) {
+      const rect = this.canvas.getBoundingClientRect();
+      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    }
+
+    bindEvents() {
+      this.canvas.addEventListener('pointerdown', (e) => {
+        if (state.mode !== 'screen' || this.locked || !state.running || state.paused || state.evaluating) return;
+        e.preventDefault();
+        this.canvas.setPointerCapture(e.pointerId);
+        const pos = this.getPos(e);
+        this.activePointers.set(e.pointerId, pos);
+        this.hasDrawn = true;
+        this.ctx.beginPath();
+        this.ctx.fillStyle = this.strokeColor;
+        this.ctx.arc(pos.x, pos.y, this.ctx.lineWidth / 2, 0, Math.PI * 2);
+        this.ctx.fill();
+      });
+
+      this.canvas.addEventListener('pointermove', (e) => {
+        if (!this.activePointers.has(e.pointerId)) return;
+        if (state.mode !== 'screen' || this.locked || !state.running || state.paused || state.evaluating) return;
+        e.preventDefault();
+        const prev = this.activePointers.get(e.pointerId);
+        const curr = this.getPos(e);
+        this.ctx.beginPath();
+        this.ctx.strokeStyle = this.strokeColor;
+        this.ctx.moveTo(prev.x, prev.y);
+        this.ctx.lineTo(curr.x, curr.y);
+        this.ctx.stroke();
+        this.activePointers.set(e.pointerId, curr);
+      });
+
+      const endPointer = (e) => {
+        if (this.activePointers.has(e.pointerId)) {
+          this.activePointers.delete(e.pointerId);
+        }
+      };
+
+      this.canvas.addEventListener('pointerup', endPointer);
+      this.canvas.addEventListener('pointercancel', endPointer);
+    }
+
+    clear() {
+      const dpr = window.devicePixelRatio || 1;
+      this.ctx.clearRect(0, 0, this.canvas.width / dpr, this.canvas.height / dpr);
+      this.activePointers.clear();
+      this.hasDrawn = false;
+    }
+  }
+
+  const padLeft = new DrawPad(els.drawLeft, '#38bdf8');
+  const padRight = new DrawPad(els.drawRight, '#fb923c');
+
+  /* =========================================================
+     5. RENDERIZADO DE ESTÍMULOS
+     ========================================================= */
+  function drawStimulusOnContext(ctx, stim, width, height, color, strokeScale = 1) {
+    ctx.clearRect(0, 0, width, height);
+    const size = Math.min(width, height) * (state.mode === 'paper' ? 0.72 : 0.78);
+    ctx.save();
+    ctx.translate(width / 2, height / 2);
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = Math.max(5, size * 0.08 * strokeScale);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    if (stim.char) {
+      ctx.font = `700 ${Math.round(size * 0.85)}px system-ui, -apple-system, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(stim.char, 0, size * 0.04);
+    } else {
+      stim.draw(ctx, size);
+    }
+    ctx.restore();
+  }
+
+  function renderStimulus(canvas, stim, color) {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.floor(rect.width * dpr);
+    canvas.height = Math.floor(rect.height * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawStimulusOnContext(ctx, stim, rect.width, rect.height, color);
+  }
+
+  /* =========================================================
+     6. RECONOCIMIENTO DE TRAZOS (MODO PANTALLA)
+     ========================================================= */
+  const GRID = 64;
+  const offUser = document.createElement('canvas');
+  offUser.width = GRID; offUser.height = GRID;
+  const offUserCtx = offUser.getContext('2d', { willReadFrequently: true });
+
+  function getNormalizedBitmap(sourceCanvas) {
+    const w = sourceCanvas.width;
+    const h = sourceCanvas.height;
+    const tempCtx = sourceCanvas.getContext('2d', { willReadFrequently: true });
+    const img = tempCtx.getImageData(0, 0, w, h).data;
+
+    let minX = w, minY = h, maxX = -1, maxY = -1;
+    for (let y = 0; y < h; y += 2) {
+      for (let x = 0; x < w; x += 2) {
+        const a = img[(y * w + x) * 4 + 3];
+        if (a > 40) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    if (maxX === -1) return null;
+
+    const bw = Math.max(1, maxX - minX);
+    const bh = Math.max(1, maxY - minY);
+    const aspect = bw / bh;
+
+    offUserCtx.clearRect(0, 0, GRID, GRID);
+    const pad = 6;
+    const avail = GRID - pad * 2;
+    const scale = Math.min(avail / bw, avail / bh);
+    const dw = bw * scale;
+    const dh = bh * scale;
+    const dx = (GRID - dw) / 2;
+    const dy = (GRID - dh) / 2;
+
+    offUserCtx.drawImage(sourceCanvas, minX, minY, bw, bh, dx, dy, dw, dh);
+    const normData = offUserCtx.getImageData(0, 0, GRID, GRID).data;
+    const bin = new Uint8Array(GRID * GRID);
+    let count = 0;
+    for (let i = 0; i < GRID * GRID; i++) {
+      if (normData[i * 4 + 3] > 35) {
+        bin[i] = 1;
+        count++;
+      }
+    }
+    return { bin, count, aspect };
+  }
+
+  function dilateBitmap(bin, radius) {
+    const out = new Uint8Array(GRID * GRID);
+    for (let y = 0; y < GRID; y++) {
+      for (let x = 0; x < GRID; x++) {
+        if (!bin[y * GRID + x]) continue;
+        for (let dy = -radius; dy <= radius; dy++) {
+          const ny = y + dy;
+          if (ny < 0 || ny >= GRID) continue;
+          for (let dx = -radius; dx <= radius; dx++) {
+            const nx = x + dx;
+            if (nx < 0 || nx >= GRID) continue;
+            out[ny * GRID + nx] = 1;
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  function evaluateDrawing(drawCanvas, stim) {
+    const userMap = getNormalizedBitmap(drawCanvas);
+    if (!userMap || userMap.count < 12) return false;
+
+    const refCanvas = document.createElement('canvas');
+    refCanvas.width = 160; refCanvas.height = 160;
+    const refCtx = refCanvas.getContext('2d');
+    drawStimulusOnContext(refCtx, stim, 160, 160, '#ffffff', 1.15);
+    const targetMap = getNormalizedBitmap(refCanvas);
+    if (!targetMap) return false;
+
+    const targetDil = dilateBitmap(targetMap.bin, 4);
+    const userDil = dilateBitmap(userMap.bin, 4);
+
+    let hitUserInTarget = 0;
+    let hitTargetInUser = 0;
+
+    for (let i = 0; i < GRID * GRID; i++) {
+      if (userMap.bin[i] && targetDil[i]) hitUserInTarget++;
+      if (targetMap.bin[i] && userDil[i]) hitTargetInUser++;
+    }
+
+    const precision = hitUserInTarget / Math.max(1, userMap.count);
+    const recall = hitTargetInUser / Math.max(1, targetMap.count);
+    const f1 = (2 * precision * recall) / Math.max(0.0001, precision + recall);
+
+    const aspectDiff = Math.max(userMap.aspect / targetMap.aspect, targetMap.aspect / userMap.aspect);
+    const aspectOk = stim.id === 'dot_1' ? true : aspectDiff < 3.1;
+
+    return f1 >= 0.44 && aspectOk;
+  }
+
+  /* =========================================================
+     7. LÓGICA DE RONDAS, TEMPORIZADOR Y PUNTUACIÓN
+     ========================================================= */
+  function stopTimers() {
+    if (state.rafId) {
+      cancelAnimationFrame(state.rafId);
+      state.rafId = null;
+    }
+    if (state.nextRoundTimeout) {
+      clearTimeout(state.nextRoundTimeout);
+      state.nextRoundTimeout = null;
+    }
+  }
+
+  function pickStimulusPair() {
+    const pool = STIMULI_POOL.filter(s => s.level <= state.level);
+    const leftIdx = Math.floor(Math.random() * pool.length);
+    let rightIdx = Math.floor(Math.random() * pool.length);
+    while (rightIdx === leftIdx) {
+      rightIdx = Math.floor(Math.random() * pool.length);
+    }
+    return [pool[leftIdx], pool[rightIdx]];
+  }
+
+  function updateStatsUI() {
+    els.sRounds.textContent = state.round;
+    els.roundNum.textContent = state.round;
+    els.sPoints.textContent = state.points;
+    els.sLeft.textContent = state.hitsLeft;
+    els.sRight.textContent = state.hitsRight;
+    els.sBoth.textContent = state.hitsBoth;
+    els.sErr.textContent = state.errors;
+    const totalAttempts = state.round * 2;
+    const totalHits = state.hitsLeft + state.hitsRight;
+    const acc = totalAttempts > 0 ? Math.round((totalHits / totalAttempts) * 100) : 0;
+    els.sAcc.textContent = `${acc}%`;
+  }
+
+  function startNewRound() {
+    stopTimers();
+    state.evaluating = false;
+    state.timeLeft = state.roundDuration;
+    state.round += 1;
+    els.roundNum.textContent = state.round;
+    els.sRounds.textContent = state.round;
+
+    padLeft.locked = false;
+    padRight.locked = false;
+    padLeft.clear();
+    padRight.clear();
+
+    els.zoneLeft.classList.remove('eval-ok', 'eval-fail');
+    els.zoneRight.classList.remove('eval-ok', 'eval-fail');
+    els.badgeLeft.className = 'eval-badge';
+    els.badgeRight.className = 'eval-badge';
+    els.bonusText.classList.remove('show');
+
+    const [leftStim, rightStim] = pickStimulusPair();
+    state.currentLeft = leftStim;
+    state.currentRight = rightStim;
+
+    renderStimulus(els.stimLeft, leftStim, '#38bdf8');
+    renderStimulus(els.stimRight, rightStim, '#fb923c');
+
+    state.lastFrame = performance.now();
+    state.rafId = requestAnimationFrame(loop);
+  }
+
+  function finishRound() {
+    if (state.mode === 'paper') {
+      startNewRound();
+      return;
+    }
+
+    state.evaluating = true;
+    padLeft.locked = true;
+    padRight.locked = true;
+
+    const okLeft = evaluateDrawing(els.drawLeft, state.currentLeft);
+    const okRight = evaluateDrawing(els.drawRight, state.currentRight);
+
+    if (okLeft) state.hitsLeft++; else state.errors++;
+    if (okRight) state.hitsRight++; else state.errors++;
+
+    if (okLeft && okRight) {
+      state.hitsBoth++;
+      state.points += 5;
+      els.bonusText.classList.add('show');
+    } else if (okLeft || okRight) {
+      state.points += 1;
+    }
+
+    els.zoneLeft.classList.add(okLeft ? 'eval-ok' : 'eval-fail');
+    els.badgeLeft.textContent = okLeft ? 'ACIERTO' : 'FALLO';
+    els.badgeLeft.classList.add('show', okLeft ? 'ok' : 'fail');
+
+    els.zoneRight.classList.add(okRight ? 'eval-ok' : 'eval-fail');
+    els.badgeRight.textContent = okRight ? 'ACIERTO' : 'FALLO';
+    els.badgeRight.classList.add('show', okRight ? 'ok' : 'fail');
+
+    updateStatsUI();
+
+    state.nextRoundTimeout = setTimeout(() => {
+      state.nextRoundTimeout = null;
+      if (state.running && !state.paused) startNewRound();
+    }, 850);
+  }
+
+  function loop(now) {
+    state.rafId = null;
+    if (!state.running || state.paused) return;
+
+    const dt = now - state.lastFrame;
+    state.lastFrame = now;
+
+    if (!state.evaluating) {
+      state.timeLeft = Math.max(0, state.timeLeft - dt);
+      const ratio = state.timeLeft / state.roundDuration;
+      els.timerVal.textContent = (state.timeLeft / 1000).toFixed(1);
+      els.timerCircle.style.strokeDashoffset = CIRCUMFERENCE * (1 - ratio);
+      els.timerCircle.style.stroke = ratio < 0.33 ? '#ef4444' : ratio < 0.66 ? '#fb923c' : '#38bdf8';
+
+      if (state.timeLeft <= 0) {
+        finishRound();
+      }
+    }
+
+    if (state.running && !state.paused) {
+      state.rafId = requestAnimationFrame(loop);
+    }
+  }
+
+  function resetGame() {
+    stopTimers();
+    state.round = 0;
+    state.points = 0;
+    state.hitsLeft = 0;
+    state.hitsRight = 0;
+    state.hitsBoth = 0;
+    state.errors = 0;
+    state.evaluating = false;
+    state.timeLeft = state.roundDuration;
+    els.timerVal.textContent = (state.roundDuration / 1000).toFixed(1);
+    els.timerCircle.style.strokeDashoffset = 0;
+    updateStatsUI();
+    if (state.running && !state.paused) {
+      startNewRound();
+    }
+  }
+
+  function togglePause() {
+    if (!state.running) return;
+    if (state.paused) {
+      state.paused = false;
+      els.pauseOverlay.classList.add('hidden');
+      els.btnPause.textContent = 'Pausar';
+      if (state.evaluating) {
+        startNewRound();
+      } else {
+        state.lastFrame = performance.now();
+        if (!state.rafId) state.rafId = requestAnimationFrame(loop);
+      }
+    } else {
+      state.paused = true;
+      stopTimers();
+      els.btnPause.textContent = 'Reanudar';
+      els.pauseOverlay.classList.remove('hidden');
+    }
+  }
+
+  function goToMainMenu() {
+    stopTimers();
+    state.running = false;
+    state.paused = false;
+    state.evaluating = false;
+    els.btnPause.textContent = 'Pausar';
+    els.pauseOverlay.classList.add('hidden');
+    els.startOverlay.classList.remove('hidden');
+    els.startModeSelect.value = state.mode;
+    els.startLevelSelect.value = String(state.level);
+    els.startTimeSelect.value = String(state.roundDuration / 1000);
+  }
+
+  /* =========================================================
+     8. CONTROLES Y EVENTOS
+     ========================================================= */
+  els.btnStart.addEventListener('click', () => {
+    state.level = parseInt(els.startLevelSelect.value, 10);
+    els.levelSelect.value = String(state.level);
+    applyRoundDuration(els.startTimeSelect.value);
+    applyMode(els.startModeSelect.value);
+    els.startOverlay.classList.add('hidden');
+    els.pauseOverlay.classList.add('hidden');
+    els.btnPause.textContent = 'Pausar';
+    state.running = true;
+    state.paused = false;
+    resetGame();
+  });
+
+  els.modeSelect.addEventListener('change', (e) => {
+    applyMode(e.target.value);
+  });
+
+  els.levelSelect.addEventListener('change', (e) => {
+    state.level = parseInt(e.target.value, 10);
+  });
+
+  els.timeSelect.addEventListener('change', (e) => {
+    applyRoundDuration(e.target.value);
+  });
+
+  els.startTimeSelect.addEventListener('change', (e) => {
+    applyRoundDuration(e.target.value);
+  });
+
+  els.btnPause.addEventListener('click', togglePause);
+  els.btnResume.addEventListener('click', togglePause);
+  els.btnMenu.addEventListener('click', goToMainMenu);
+  els.btnPauseMenu.addEventListener('click', goToMainMenu);
+
+  els.btnReset.addEventListener('click', () => {
+    if (!state.running) return;
+    if (state.paused) {
+      state.paused = false;
+      els.pauseOverlay.classList.add('hidden');
+      els.btnPause.textContent = 'Pausar';
+    }
+    resetGame();
+  });
+
+  els.clearLeft.addEventListener('click', () => padLeft.clear());
+  els.clearRight.addEventListener('click', () => padRight.clear());
+
+  window.addEventListener('resize', () => {
+    if (state.mode === 'screen') {
+      padLeft.resize();
+      padRight.resize();
+    }
+    if (state.currentLeft) renderStimulus(els.stimLeft, state.currentLeft, '#38bdf8');
+    if (state.currentRight) renderStimulus(els.stimRight, state.currentRight, '#fb923c');
+  });
+})();
+</script>
+</body>
+</html>
